@@ -27,11 +27,15 @@ COLORS = {
 }
 OTHER = ("#fe9f4d", "#f8d3af", "#9b4a08")
 
+# Orden de los carriles en pantalla (la asignación de commits usa PRIORITY)
+DISPLAY = ["main", "art", "dev"]
+
 ROW = 64
 HEADER_Y = 236
-ROWS_Y = 290
+PILLS_Y = 276       # cabeceras de rama encima de cada carril
+ROWS_Y = 330
 LANE_X0 = 112
-LANE_W = 64
+LANE_W = 100
 COL_MSG, COL_AUTHOR, COL_SHA, COL_DATE = 440, 2080, 2500, 2720
 FRAME_W = 3200
 
@@ -82,11 +86,9 @@ def main():
                             date=date, subject=subject))
     index = {c["sha"]: i for i, c in enumerate(commits)}
 
-    lanes = branches + sorted({lane_of.get(c["sha"], "?") for c in commits} - set(branches))
+    shown = [b for b in DISPLAY if b in branches] + [b for b in branches if b not in DISPLAY]
+    lanes = shown + sorted({lane_of.get(c["sha"], "?") for c in commits} - set(branches))
     lane_x = {b: LANE_X0 + i * LANE_W for i, b in enumerate(lanes)}
-    tips = {}
-    for b in branches:
-        tips.setdefault(heads[b], []).append(b)
 
     n = len(commits)
     frame_h = ROWS_Y + n * ROW + 64
@@ -112,16 +114,25 @@ def main():
         w(f'<circle id="c{i}" cx="{lane_x[lane]}" cy="{cy}" r="14" fill="{fill}" stroke="none" />')
 
         x = COL_MSG
-        for b in tips.get(c["sha"], []):
-            _, light, dark = color(b)
-            pw = 32 + 12 * len(b)
-            w(f'<rect id="p{i}_{b}" x="{x}" y="{cy - 18}" width="{pw}" height="36" rx="18" fill="{light}" stroke="none" data-content="{escape(b)}" data-text-color="{dark}" data-font-family="noto_sans" data-font-size="18" data-font-weight="bold" />')
-            x += pw + 12
         subject = c["subject"] if len(c["subject"]) <= 110 else c["subject"][:107] + "..."
         w(f'<textArea id="s{i}" x="{x}" y="{top + 16}" width="{COL_AUTHOR - 40 - x}" fill="#1a1a1a" font-family="noto_sans" font-size="22" text-align="left">{escape(subject)}</textArea>')
         w(f'<textArea id="a{i}" x="{COL_AUTHOR}" y="{top + 16}" width="380" fill="#595959" font-family="noto_sans" font-size="22" text-align="left">{escape(c["author"])}</textArea>')
         w(f'<textArea id="h{i}" x="{COL_SHA}" y="{top + 16}" width="200" fill="#595959" font-family="noto_sans" font-size="22" text-align="left">{c["sha"][:7]}</textArea>')
         w(f'<textArea id="d{i}" x="{COL_DATE}" y="{top + 16}" width="400" fill="#595959" font-family="noto_sans" font-size="22" text-align="left">{escape(c["date"])}</textArea>')
+
+    # Cabecera de cada rama encima de su carril, unida a su último commit
+    for b in shown:
+        _, light, dark = color(b)
+        pw = 32 + 12 * len(b)
+        w(f'<rect id="pill_{b}" x="{lane_x[b] - pw // 2}" y="{PILLS_Y}" width="{pw}" height="36" rx="18" fill="{light}" stroke="none" data-content="{escape(b)}" data-text-color="{dark}" data-font-family="noto_sans" data-font-size="18" data-font-weight="bold" />')
+        if heads[b] in index:
+            j = index[heads[b]]
+            tlane = lane_of.get(heads[b], "?")
+            if tlane == b:
+                side, shape = "top", "straight"
+            else:
+                side, shape = ("right" if lane_x[tlane] < lane_x[b] else "left"), "elbowed"
+            w(f'<line x1="{lane_x[b]}" y1="{PILLS_Y + 36}" x2="{lane_x[tlane]}" y2="{ROWS_Y + j * ROW + ROW // 2}" stroke="{dark}" stroke-width="3" data-start="pill_{b}" data-end="c{j}" data-start-side="bottom" data-end-side="{side}" data-shape="{shape}" />')
 
     for i, c in enumerate(commits):
         lane = lane_of.get(c["sha"], "?")
@@ -132,9 +143,10 @@ def main():
             plane = lane_of.get(p, "?")
             stroke = color(lane if lane != "main" else plane)[2]
             shape = "straight" if plane == lane else "elbowed"
+            end_side = "top" if plane == lane else ("right" if lane_x[plane] < lane_x[lane] else "left")
             y1 = ROWS_Y + i * ROW + ROW // 2 + 14
             y2 = ROWS_Y + j * ROW + ROW // 2 - 14
-            w(f'<line x1="{lane_x[lane]}" y1="{y1}" x2="{lane_x[plane]}" y2="{y2}" stroke="{stroke}" stroke-width="3" data-start="c{i}" data-end="c{j}" data-start-side="bottom" data-end-side="top" data-shape="{shape}" />')
+            w(f'<line x1="{lane_x[lane]}" y1="{y1}" x2="{lane_x[plane]}" y2="{y2}" stroke="{stroke}" stroke-width="3" data-start="c{i}" data-end="c{j}" data-start-side="bottom" data-end-side="{end_side}" data-shape="{shape}" />')
 
     w("</g>")
     w("</svg>")
