@@ -43,9 +43,9 @@ Volume and mouse sensitivity can be changed in **Options** and are saved between
 | Who | Role |
 |---|---|
 | Oscar (BerserkurNokk) | Programming |
-| Marcos Fargueta | <!-- TODO --> |
-| NayruCreative | <!-- TODO --> |
-| Sergi Beltran | <!-- TODO --> |
+| Marcos Fargueta | Programming, Game Dosing |
+| Sara Caro (NayruCreative) | Art, Level Design |
+| Sergi Beltran | Art|
 
 ## Building from source
 
